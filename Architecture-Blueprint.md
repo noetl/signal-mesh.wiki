@@ -151,8 +151,8 @@ stateDiagram-v2
     working --> rejected
     working --> input_required
     working --> auth_required
-    input_required --> working : input arrives
-    auth_required --> working : credential arrives
+    input_required --> working : input
+    auth_required --> working : credential
     completed --> [*]
     failed --> [*]
     canceled --> [*]
@@ -289,24 +289,28 @@ The per-flag defaults and revert paths are the flag matrix in
 ## 9. What exists today vs what is new
 
 ```mermaid
-flowchart LR
-    subgraph HAVE["Already in the tree"]
-        H1["D1 event log<br/>append-only, sequenced"]
-        H2["Pure fold + canonical digest"]
-        H3["ReadConsistency<br/>strong/bounded/exact"]
+flowchart TB
+    subgraph HAVE["Already in the tree — reused, not rebuilt"]
+        direction TB
+        H1["D1 event log — append-only, sequenced"]
+        H2["pure fold + canonical digest"]
+        H3["ReadConsistency — strong / bounded / exact"]
         H4["D6 vector tier"]
         H5["noetl catalog register"]
-        H6["playbook fan-out over<br/>a runtime value"]
-        H7["runtime-chosen model<br/>via mcp tool"]
-        H8["sharding + placement<br/>+ membership"]
+        H6["playbook fan-out over a runtime value"]
+        H7["runtime-chosen model via mcp tool"]
+        H8["sharding + placement + membership"]
+        H1 --- H2 --- H3 --- H4 --- H5 --- H6 --- H7 --- H8
     end
-    subgraph NEW["New for the mesh"]
-        N1["mesh event kinds<br/>signal / reasoned / aggregate / verdict"]
-        N2["tier reduction +<br/>population weighting"]
-        N3["per-tier watermark<br/>cascade"]
-        N4["Agent Card to catalog<br/>projection"]
+    subgraph NEW["Genuinely new for the mesh"]
+        direction TB
+        N1["mesh event kinds — signal / reasoned / aggregate / verdict"]
+        N2["tier reduction + population weighting"]
+        N3["per-tier watermark cascade"]
+        N4["Agent Card to catalog projection"]
         N5["A2A Task transport"]
-        N6["per-agent stream<br/>partitioning"]
+        N6["per-agent stream partitioning"]
+        N1 --- N2 --- N3 --- N4 --- N5 --- N6
     end
     HAVE --> NEW
 ```

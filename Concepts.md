@@ -26,9 +26,10 @@ an appended event**:
 flowchart LR
     OBS["observe<br/>fold the log up to W"] --> REA["reason<br/>choose a reduction"]
     REA --> ACT["act<br/>emit the aggregate"]
-    OBS -.append mesh.agent.reasoned.-> LOG[("EHDB log")]
-    REA -.append mesh.agent.reasoned.-> LOG
-    ACT -.append mesh.aggregate.emitted.-> LOG
+    LOG[("EHDB log")]
+    OBS -.->|append agent reasoned| LOG
+    REA -.->|append agent reasoned| LOG
+    ACT -.->|append aggregate emitted| LOG
 ```
 
 ⚠ **The traces are events, not logs.** That is the whole difference between
