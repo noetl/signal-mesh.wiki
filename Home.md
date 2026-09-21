@@ -1,1 +1,74 @@
-Welcome to the signal-mesh wiki!
+# signal-mesh
+
+A tiered **A2A / ReAct** agent mesh over an [EHDB](https://github.com/noetl/ehdb)-shaped
+event log.
+
+Thousands of devices emit thousands of signals. No single model can reason over
+all of them, and no single number is meaningful without knowing how it was
+reached. So the mesh is a **hierarchy of small reasoners**: each looks at a
+narrow slice, decides something, and publishes a reduced value for the tier
+above. The top emits **one number and one boolean** — and because every step is
+an event, that answer can be replayed and audited rather than trusted.
+
+⚠ **This is a design and a proof-of-concept.** Nothing is deployed, nothing is
+enabled, and it executes no generated code. Before quoting any page here as
+evidence, read [Scope and Non-Goals](Scope-and-Non-Goals).
+
+---
+
+## Where things live
+
+**This wiki is the readable front door. The repository is the source of truth.**
+Every page here links into it; where a page and a repo document disagree, the
+repo document is the one that was checked against code.
+
+| | |
+| :-- | :-- |
+| 📐 [https://github.com/noetl/signal-mesh/blob/main/docs/architecture/a2a-signal-mesh-blueprint.md](https://github.com/noetl/signal-mesh/blob/main/docs/architecture/a2a-signal-mesh-blueprint.md) | **The blueprint.** The full team reference, in the repo. |
+| 🔬 [https://github.com/noetl/signal-mesh/blob/main/docs/spec/a2a-react-signal-mesh.md](https://github.com/noetl/signal-mesh/blob/main/docs/spec/a2a-react-signal-mesh.md) | **The implementation/proof spec.** `file:line` grounding, the flag matrix, the open forks, and §11 *"what the POC does NOT prove"*. |
+| 🦀 [https://github.com/noetl/signal-mesh](https://github.com/noetl/signal-mesh) | The crate. `cargo run --bin signal-mesh-demo`. |
+
+---
+
+## Pages
+
+| Page | Read it for |
+| :-- | :-- |
+| [Architecture Blueprint](Architecture-Blueprint) | **Start here.** The topology, where A2A fits, the cascade, and what is reused vs genuinely new — five diagrams and the rules that hold them together. |
+| [Concepts](Concepts) | A2A Agent Card and Task, ReAct, tiers, watermarks, population weighting. The vocabulary every other page assumes. |
+| [EHDB Integration](EHDB-Integration) | Event kinds, the pure fold, bounded reads, staleness, and the library pin. |
+| [Scope and Non-Goals](Scope-and-Non-Goals) | What is committed to, what is deliberately open, and the eight things the POC does **not** prove. |
+| [Getting Started](Getting-Started) | Clone, run the demo, read its output, run the tests. |
+
+---
+
+## The one-paragraph version
+
+Signals land in an append-only log. A **tier-0** agent folds its own slice of
+that log **up to a named watermark**, runs a ReAct turn (`observe` → `reason` →
+`act`), and appends an aggregate carrying its value, the **population** it
+summarises, and the watermark it read at. The tier above reduces only *that*
+tier's aggregates, at its own watermark, and so on to the synthesizer. **No tier
+calls another tier for data** — A2A Tasks carry the request, the log carries the
+answer. That separation is what makes the whole thing replayable.
+
+---
+
+## Two traps worth knowing before you read anything else
+
+⚠⚠ **A single global watermark for the whole cascade is wrong.** It is the
+obvious design. Tier 0 emits its aggregates at sequences *above* the entry
+watermark, so every tier above reads a prefix that structurally cannot contain
+them — and reduces zero inputs to `0.0`, confidently, with no error anywhere.
+The watermark must advance **per tier**. The POC found this the hard way; see
+[Architecture Blueprint § The cascade](Architecture-Blueprint#5-the-cascade-on-a-single-signal).
+
+⚠⚠ **A tier must pass the summed population, not its child count.** Pass the
+child count and a weighted mean silently becomes a plain mean of means one tier
+up. **The error is invisible whenever the populations happen to be equal** —
+which is exactly what a tidy test fixture makes them. See
+[Concepts § Population](Concepts#population--the-weighting-trap).
+
+---
+
+*Wiki last refreshed: 2026-09-21.*

@@ -1,0 +1,1 @@
+The repository is the source of truth: [blueprint](https://github.com/noetl/signal-mesh/blob/main/docs/architecture/a2a-signal-mesh-blueprint.md) · [spec](https://github.com/noetl/signal-mesh/blob/main/docs/spec/a2a-react-signal-mesh.md) · [code](https://github.com/noetl/signal-mesh). This wiki links into them rather than forking them.
