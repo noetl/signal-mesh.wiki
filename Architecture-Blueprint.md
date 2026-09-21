@@ -300,7 +300,8 @@ flowchart TB
         H6["playbook fan-out over a runtime value"]
         H7["runtime-chosen model via mcp tool"]
         H8["sharding + placement + membership"]
-        H1 --- H2 --- H3 --- H4 --- H5 --- H6 --- H7 --- H8
+        H1 --- H2 --- H3 --- H4
+        H5 --- H6 --- H7 --- H8
     end
     subgraph NEW["Genuinely new for the mesh"]
         direction TB
@@ -310,7 +311,8 @@ flowchart TB
         N4["Agent Card to catalog projection"]
         N5["A2A Task transport"]
         N6["per-agent stream partitioning"]
-        N1 --- N2 --- N3 --- N4 --- N5 --- N6
+        N1 --- N2 --- N3
+        N4 --- N5 --- N6
     end
     HAVE --> NEW
 ```

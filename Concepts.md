@@ -23,7 +23,7 @@ In the mesh every agent runs one ReAct turn per invocation, and **each phase is
 an appended event**:
 
 ```mermaid
-flowchart LR
+flowchart TB
     OBS["observe<br/>fold the log up to W"] --> REA["reason<br/>choose a reduction"]
     REA --> ACT["act<br/>emit the aggregate"]
     LOG[("EHDB log")]
