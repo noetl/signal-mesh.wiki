@@ -7,6 +7,10 @@
 - [Scope and Non-Goals](Scope-and-Non-Goals)
 - [Getting Started](Getting-Started)
 
+**Next**
+
+- [Production scope](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md)
+
 ---
 
 **Repository**

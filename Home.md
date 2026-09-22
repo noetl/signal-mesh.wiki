@@ -26,6 +26,7 @@ repo document is the one that was checked against code.
 | :-- | :-- |
 | 📐 [https://github.com/noetl/signal-mesh/blob/main/docs/architecture/a2a-signal-mesh-blueprint.md](https://github.com/noetl/signal-mesh/blob/main/docs/architecture/a2a-signal-mesh-blueprint.md) | **The blueprint.** The full team reference, in the repo. |
 | 🔬 [https://github.com/noetl/signal-mesh/blob/main/docs/spec/a2a-react-signal-mesh.md](https://github.com/noetl/signal-mesh/blob/main/docs/spec/a2a-react-signal-mesh.md) | **The implementation/proof spec.** `file:line` grounding, the flag matrix, the open forks, and §11 *"what the POC does NOT prove"*. |
+| 🚧 [https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md) | **The production scope.** How this POC becomes deployable: M1-M9, each flag-gated and default-off. Plan only - nothing built. |
 | 🦀 [https://github.com/noetl/signal-mesh](https://github.com/noetl/signal-mesh) | The crate. `cargo run --bin signal-mesh-demo`. |
 
 ---
@@ -68,6 +69,36 @@ child count and a weighted mean silently becomes a plain mean of means one tier
 up. **The error is invisible whenever the populations happen to be equal** —
 which is exactly what a tidy test fixture makes them. See
 [Concepts § Population](Concepts#population--the-weighting-trap).
+
+---
+
+## Where it goes next
+
+There is a **production implementation scope**:
+[`docs/production-implementation-plan.md`](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md)
+(opened as [PR #1](https://github.com/noetl/signal-mesh/pull/1)). It turns each of the eight *"does NOT prove"* items in
+[Scope and Non-Goals](Scope-and-Non-Goals) into a milestone with a design,
+acceptance criteria, **the flag that gates it**, entry/exit, blast radius and
+rollback - plus a dependency graph, a flag matrix, eight open forks, and a
+falsifiable capacity target.
+
+⚠ **It is a plan. Nothing in it is built, deployed, or enabled.**
+
+**The MVP cut** is deliberately small: real EHDB persistence + a real Agent Card
+and Task lifecycle over the wire + operability, over a **fixed** tier set with
+the deterministic reasoner and `Strong` reads. That is the smallest slice where
+the mesh is *real* rather than *more* - answers survive a restart, and another
+system can discover and ask for one.
+
+⚠⚠ **Writing it falsified something on these pages.** [EHDB
+Integration](EHDB-Integration#arming) and the spec both present
+`NOETL_EHDB_READ_CONSISTENCY` and `NOETL_EHDB_MAX_STALENESS_MS` as existing
+platform knobs to reuse. **Neither string exists anywhere in `noetl/ehdb` or
+`noetl/server`** - the *type* and the pure resolvers are real, but nothing reads
+configuration into them. So that milestone has to *introduce* the knob, in ehdb,
+rather than consume one. The plan's section 2.3 carries the correction; these
+pages get theirs in that milestone's own change set, so they do not start
+claiming a knob that still does not exist.
 
 ---
 

@@ -51,6 +51,11 @@ The proof-of-concept demonstrates the cascade and its replayability. It does
 7. **Playbook execution** — the orchestration mapping is a design claim.
 8. **Backpressure or failure injection** — every append succeeds.
 
+> 🚧 **Each of these eight is now a milestone** in the
+> [production implementation scope](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md)
+> ([PR #1](https://github.com/noetl/signal-mesh/pull/1)), with a design, acceptance criteria, the flag that gates it,
+> entry/exit, blast radius and rollback. Still a plan - nothing built.
+
 ---
 
 ## Why this page exists as its own page
