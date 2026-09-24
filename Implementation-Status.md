@@ -23,6 +23,25 @@ disagree, the plan is the one checked against code.
 | **M12** | Failure semantics (coverage, degraded marker) | 🔵 in review (#9) | ⛔ arm is a constructor until #5 |
 | M3–M8 | Read consistency, model reasoner, per-agent streams, concurrency, scale proof, playbook execution | ⛔ design only | ⛔ |
 
+### What is actually running (verified 2026-09-24)
+
+A single replica in namespace `signal-mesh` on the GKE cluster, up 14h,
+deployed **by digest**, with its own 1Gi PVC (`signal-mesh-store`) and a
+ClusterIP on 8787 (A2A) / 9797 (metrics). Its environment:
+
+```
+NOETL_SIGNAL_MESH=true
+NOETL_SIGNAL_MESH_STORE=ehdb
+NOETL_SIGNAL_MESH_STORE_ROOT=/data/mesh
+NOETL_SIGNAL_MESH_CHECKPOINT_SECS=30
+NOETL_SIGNAL_MESH_A2A=serve
+NOETL_SIGNAL_MESH_A2A_TOKEN_FILE=/etc/signal-mesh/token
+```
+
+⚠ Note what is **not** in that list: no escalation, correlation or coverage
+flag, because those arms do not exist as env vars yet. The instance serves a
+card and metrics; it does not yet run a cascade over HTTP.
+
 **Everything is flag-gated and default-off.** Only the exact string `"true"`
 arms a flag — the house convention, so arming is deliberate and reversible.
 

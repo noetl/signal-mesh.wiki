@@ -21,4 +21,4 @@
 - [Implementation spec](https://github.com/noetl/signal-mesh/blob/main/docs/spec/a2a-react-signal-mesh.md)
 - [noetl/ehdb](https://github.com/noetl/ehdb)
 
-⚠ Design + POC. Nothing deployed, nothing enabled.
+⚠ POC. Runs in its own isolated namespace; the M10–M12 capabilities are not armed.

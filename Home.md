@@ -10,8 +10,17 @@ narrow slice, decides something, and publishes a reduced value for the tier
 above. The top emits **one number and one boolean** — and because every step is
 an event, that answer can be replayed and audited rather than trusted.
 
-⚠ **This is a design and a proof-of-concept.** Nothing is deployed, nothing is
-enabled, and it executes no generated code. Before quoting any page here as
+⚠ **A POC that now runs, in isolation.** As of 2026-09-24 the MVP (M1 store +
+M2 A2A transport + M9 metrics) is deployed to the cluster in its **own
+`signal-mesh` namespace**, with its own PVC, its own dataset and its own token
+— it shares nothing with the NoETL platform and touches no platform data. It
+executes no generated code.
+
+⚠⚠ **Deployed is not enabled.** The running instance serves an Agent Card and
+metrics. The reasoning capabilities that make the mesh interesting — escalation
+(M10), correlation (M11), failure semantics (M12) — are **not armed and not
+reachable over HTTP**; see
+[Implementation Status](Implementation-Status). Before quoting any page here as
 evidence, read [Scope and Non-Goals](Scope-and-Non-Goals).
 
 ---
