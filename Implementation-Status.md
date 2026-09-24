@@ -18,9 +18,9 @@ disagree, the plan is the one checked against code.
 | **M1** | EHDB persistence (`EhdbStore`, checkpoints, restart survival) | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_STORE` |
 | **M2** | Real A2A transport — Agent Card, 8 task states, bearer auth | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_A2A` |
 | **M9** | Operability — store counters, `/metrics`, deployment spec | ✅ merged | ✅ |
-| **M10** | Event-driven escalation (severity bands, dedupe, backpressure) | ✅ merged (#7) | ⛔ **no route, no caller** — see below |
-| **M11** | Correlation tier (multi-branch, union population) | ✅ merged (#8) | ⛔ `arm_correlation` has no caller |
-| **M12** | Failure semantics (coverage, degraded marker) | ✅ merged (#9) | ⛔ `arm_coverage` has no caller |
+| **M10** | Event-driven escalation (severity bands, dedupe, backpressure) | ✅ merged (#7) | 🔵 wired in #11 — `POST /mesh/escalate`, off by default |
+| **M11** | Correlation tier (multi-branch, union population) | ✅ merged (#8) | 🔵 wired in #11 — via `POST /mesh/cascade`, off by default |
+| **M12** | Failure semantics (coverage, degraded marker) | ✅ merged (#9) | 🔵 wired in #11 — on the cascade response, off by default |
 | M3–M8 | Read consistency, model reasoner, per-agent streams, concurrency, scale proof, playbook execution | ⛔ design only | ⛔ |
 
 ### What is actually running (verified 2026-09-24)
@@ -55,23 +55,43 @@ wrong in a predictable way: they were written *before* M10, M11 and M12
 existed, so landing them could not have wired capabilities that did not yet
 exist.
 
-On `main` today:
+That gap is what **PR #11** closes, as its own increment: a route, three env
+reads, and the arms threaded through `serve.rs`. Once it lands:
 
-| | in the crate | called from `serve.rs` / the router |
+| | reachable | arm |
 | :-- | :-- | :-- |
-| `Mesh::escalate` | ✅ | ⛔ only `tests/m10_escalation.rs` |
-| `POST /mesh/escalate` | ⛔ **not registered** | ⛔ |
-| `Mesh::arm_correlation` | ✅ | ⛔ |
-| `Mesh::arm_coverage` | ✅ | ⛔ |
+| `Mesh::escalate` | `POST /mesh/escalate` | `NOETL_SIGNAL_MESH_ESCALATION` |
+| correlation | via `POST /mesh/cascade` | `NOETL_SIGNAL_MESH_CORRELATION` |
+| coverage | on the cascade response | `NOETL_SIGNAL_MESH_COVERAGE` |
 
-`serve.rs` calls `Mesh::with_store(store, fixture_agents(), 50.0)` and stops.
-The router registers `/mesh/signals`, `/mesh/cascade`, `/mesh/replay` and
-`/metrics` — nothing else. Wiring the rest is its own increment: a route,
-three env reads, and the arms threaded through.
+All three default **off**, and with them off the demo's output is byte-identical
+to what it was before.
 
 ⚠⚠ So *"does it exist"* and *"is it on the path"* really are independent
 questions — **and a merge order is not an answer to the second one.** Cite the
 row, not the milestone number.
+
+### ⚠⚠ And "reachable" is not "can ever fire"
+
+Wiring the flags exposed the next shape of the same thing. The fixture agents
+carried `severity: None` and `correlates: None`, so arming escalation would
+have registered a route answering
+
+```json
+200 {"escalated": false, "armed": true, "suppressed": "nominal"}
+```
+
+**forever** — which is exactly what a healthy, correctly-quiet detector
+returns. A reachable-and-inert capability ships as a feature, because its
+failure mode is indistinguishable from success.
+
+The fixture now declares its policies unconditionally (inert while the flags
+are off), and a test asserts the shipped fixture *can* escalate.
+
+A third variant appeared in the same increment: coverage was armed but the
+cascade response carried no `degraded` and no `coverage`, so an armed mesh
+answered a caller identically to an unarmed one. **Armed, running, and
+unobservable is — from the caller's side — the same as not running.**
 
 ---
 
