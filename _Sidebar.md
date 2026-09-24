@@ -6,6 +6,7 @@
 - [EHDB Integration](EHDB-Integration)
 - [Scope and Non-Goals](Scope-and-Non-Goals)
 - [Getting Started](Getting-Started)
+- [Implementation Status](Implementation-Status)
 
 **Next**
 

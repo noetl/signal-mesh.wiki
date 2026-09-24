@@ -40,6 +40,7 @@ repo document is the one that was checked against code.
 | [EHDB Integration](EHDB-Integration) | Event kinds, the pure fold, bounded reads, staleness, and the library pin. |
 | [Scope and Non-Goals](Scope-and-Non-Goals) | What is committed to, what is deliberately open, and the eight things the POC does **not** prove. |
 | [Getting Started](Getting-Started) | Clone, run the demo, read its output, run the tests. |
+| [Implementation Status](Implementation-Status) | What exists in the crate, what is only designed, and — separately — what is **reachable in a deployment**. |
 
 ---
 
@@ -63,6 +64,20 @@ watermark, so every tier above reads a prefix that structurally cannot contain
 them — and reduces zero inputs to `0.0`, confidently, with no error anywhere.
 The watermark must advance **per tier**. The POC found this the hard way; see
 [Architecture Blueprint § The cascade](Architecture-Blueprint#5-the-cascade-on-a-single-signal).
+
+⚠⚠ **A correlator's population is a union, not a sum.** Three branches
+watching the same workstation each report a population of 1. Summing gives 3 —
+so the correlator believes it has three independent observations when it has
+one host seen three ways, and it is *most* wrong exactly when the branches
+agree. The weights have to move to identities too, or the same double-count
+reappears one level down. See
+[Implementation Status § M11](Implementation-Status#m11--the-correlation-tier).
+
+⚠⚠ **A missing child shrinks the denominator with no symptom.** Drop one of
+three children reporting similar values and a weighted mean moves a fraction of
+a percent: the verdict is wrong *in kind, not in magnitude*, so no tolerance on
+the number can catch it. That is why M12 adds a marker rather than a threshold.
+See [Implementation Status § M12](Implementation-Status#m12--failure-semantics).
 
 ⚠⚠ **A tier must pass the summed population, not its child count.** Pass the
 child count and a weighted mean silently becomes a plain mean of means one tier

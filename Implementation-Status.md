@@ -1,0 +1,158 @@
+# Implementation Status
+
+What actually exists in the crate, what is only designed, and — separately —
+what is **reachable in a running deployment**. Those last two are different
+questions, and conflating them is how a capability gets cited before it can
+fire.
+
+⚠ Updated 2026-09-24. Where this page and
+[the production plan](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md)
+disagree, the plan is the one checked against code.
+
+---
+
+## Milestones
+
+| M | What | In the crate | Reachable in a deployment |
+| :-- | :-- | :-- | :-- |
+| **M1** | EHDB persistence (`EhdbStore`, checkpoints, restart survival) | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_STORE` |
+| **M2** | Real A2A transport — Agent Card, 8 task states, bearer auth | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_A2A` |
+| **M9** | Operability — store counters, `/metrics`, deployment spec | ✅ merged | ✅ |
+| **M10** | Event-driven escalation (severity bands, dedupe, backpressure) | 🔵 in review (#7) | ⛔ needs the `/mesh/*` routes (#5) |
+| **M11** | Correlation tier (multi-branch, union population) | 🔵 in review (#8) | ⛔ arm is a constructor until #5 |
+| **M12** | Failure semantics (coverage, degraded marker) | 🔵 in review (#9) | ⛔ arm is a constructor until #5 |
+| M3–M8 | Read consistency, model reasoner, per-agent streams, concurrency, scale proof, playbook execution | ⛔ design only | ⛔ |
+
+**Everything is flag-gated and default-off.** Only the exact string `"true"`
+arms a flag — the house convention, so arming is deliberate and reversible.
+
+### ⚠ Why "in the crate" and "reachable" are separate columns
+
+M10, M11 and M12 are proven by test and land off. They are armed by a
+**constructor** (`Mesh::arm_correlation`, `Mesh::arm_coverage`), not an env
+var, because on their base `serve.rs` constructs no `Mesh` at all — an env
+const would have **no reader**, which is precisely the defect M9 was built to
+catch. They become env flags when the `/mesh/*` routes land.
+
+So: *"does it exist"* and *"is it on the path"* are independent questions. Cite
+the row, not the milestone number.
+
+---
+
+## M11 — the correlation tier
+
+**What it adds.** A correlator reads **multiple branches** — network, endpoint
+and identity together — instead of only its own children in one signal class.
+
+**The arithmetic trap it exists for.** Three branches watching the same
+workstation each report `input_count: 1`. Summing gives **3**, so the
+correlator believes it has three independent observations of three hosts when
+it has one host seen three ways. It inflates its confidence *precisely when the
+branches agree* — the moment the signals mean something and the error is most
+expensive.
+
+So a correlator's population is the **union of contributing identities**, which
+forces the event-model change: an aggregate carries *which* identities it
+summarises, not merely how many.
+
+⚠ **The weights move too.** Reporting the union upward is not sufficient.
+Weighting a branch by `input_count` reintroduces the same double-count one
+level down, where a branch that saw one host a hundred times outweighs three
+branches that each saw a different host once. The weight is `|identities|`.
+
+⚠⚠ **An empty identity set is two different facts.** *"The agent ran and its
+class was silent"* is a real observation; *"a pre-M11 writer carries no set at
+all"* is an unknown that cannot be proven not to overlap its siblings. They are
+`Some(vec![])` and `None`. The first build conflated them and refused a silent
+agent as a legacy writer — the wrong cause, in the record an operator reads.
+**"Absent is not zero" applies to an agent's own population exactly as it
+applies to a metric.**
+
+A silent branch also does **not** satisfy a 3-of-3 requirement: *"network AND
+endpoint AND identity fired"* must not be satisfiable by two that fired and one
+that said nothing.
+
+**Observability.** The result carries `naive_sum` alongside `population`, so
+`naive_sum − population` is exactly the number of double-counted identities —
+the overlap is *observable rather than asserted*.
+
+**Refusals are events.** A correlator that cannot produce a value emits **no**
+aggregate but **does** emit `mesh.correlation.refused` and fails its A2A task.
+Skipping silently is how a missing branch becomes an invisible hole in the
+denominator one tier up.
+
+---
+
+## M12 — failure semantics
+
+**What it adds.** An aggregator's `children` are its **declared** expectation.
+`expected − present` is the gap; the aggregate carries it and the verdict is
+marked degraded.
+
+**Why a threshold cannot do this job.** With three children reporting similar
+values, dropping one moves a weighted mean by a fraction of a percent. The
+verdict is wrong **in kind, not in magnitude** — an answer about two thirds of
+the fleet wearing the name of an answer about all of it. No tolerance on the
+value separates those.
+
+⚠⚠ **Withholding a child's signals does not remove it.** Every declared agent
+runs each cascade, so a signal-less agent still emits a zero-`input_count`
+aggregate — M11's *known-empty* case, correctly given zero weight. A declared
+child is genuinely absent in exactly three situations:
+
+1. **declared but not deployed** — topology drift;
+2. **it refused at runtime** — e.g. an M11 correlator that could not correlate;
+3. **it has not landed by the watermark** — the slow-child case.
+
+Case 2 is where M11 and M12 meet, and it is the one that arises at runtime
+rather than from a deployment mistake.
+
+**Design notes.**
+
+- `coverage: None` means **not assessed**, never "complete". A *complete*
+  coverage is written to the wire rather than skipped, so the two stay
+  distinguishable.
+- `degraded` and the shortfall are **derived**. The one stored bit is
+  `inherited_degraded`, carried because transitivity cannot be recomputed from
+  a single tier of inputs: if C is complete but C's own child was missing, C's
+  numbers read clean and the taint would die at C.
+- `present` counts **declared children that reported**, not reporters — an
+  undeclared agent must not paper over a missing declared one.
+- The marker rides the **verdict**, not only the aggregate that caused the gap.
+
+**Two limits, stated rather than discovered.**
+
+- It covers the **aggregation** path. A tier-0 agent declares no device roster,
+  so "which of the 200 workstations should have reported" is unanswerable — **a
+  silent collector is still invisible at tier 0.**
+- It **marks**; it does not decide. Whether a degraded verdict is servable is a
+  deployment policy this milestone deliberately does not set.
+
+---
+
+## Event kinds
+
+| kind | added by |
+| :-- | :-- |
+| `mesh.signal.observed` | POC |
+| `mesh.agent.reasoned` | POC |
+| `mesh.aggregate.emitted` | POC; `population_ids` (M11), `coverage` (M12) |
+| `mesh.task.transitioned` | POC |
+| `mesh.agent.card_published` | POC |
+| `mesh.verdict.synthesised` | POC; `degraded` + `degraded_reason` (M12) |
+| `mesh.agent.escalated` | M10 |
+| `mesh.correlation.refused` | M11 |
+
+⚠ Every payload change so far has been **additive with a serde default**, so a
+build predating a kind still folds a newer log. That is a rolling-upgrade
+requirement, not a courtesy: a tier mesh is upgraded tier by tier, and a fold
+that refused an unknown field would make an upgrade an outage.
+
+---
+
+## Related
+
+- [Architecture Blueprint](Architecture-Blueprint) — the topology and the cascade.
+- [Concepts](Concepts) — population weighting, watermarks, A2A vocabulary.
+- [Scope and Non-Goals](Scope-and-Non-Goals) — the eight things the POC does not prove.
+- [The production plan](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md) — the milestone detail, in the repo.
