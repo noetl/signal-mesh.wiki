@@ -18,9 +18,9 @@ disagree, the plan is the one checked against code.
 | **M1** | EHDB persistence (`EhdbStore`, checkpoints, restart survival) | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_STORE` |
 | **M2** | Real A2A transport — Agent Card, 8 task states, bearer auth | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_A2A` |
 | **M9** | Operability — store counters, `/metrics`, deployment spec | ✅ merged | ✅ |
-| **M10** | Event-driven escalation (severity bands, dedupe, backpressure) | 🔵 in review (#7) | ⛔ needs the `/mesh/*` routes (#5) |
-| **M11** | Correlation tier (multi-branch, union population) | 🔵 in review (#8) | ⛔ arm is a constructor until #5 |
-| **M12** | Failure semantics (coverage, degraded marker) | 🔵 in review (#9) | ⛔ arm is a constructor until #5 |
+| **M10** | Event-driven escalation (severity bands, dedupe, backpressure) | ✅ merged (#7) | ⛔ **no route, no caller** — see below |
+| **M11** | Correlation tier (multi-branch, union population) | ✅ merged (#8) | ⛔ `arm_correlation` has no caller |
+| **M12** | Failure semantics (coverage, degraded marker) | ✅ merged (#9) | ⛔ `arm_coverage` has no caller |
 | M3–M8 | Read consistency, model reasoner, per-agent streams, concurrency, scale proof, playbook execution | ⛔ design only | ⛔ |
 
 ### What is actually running (verified 2026-09-24)
@@ -47,14 +47,31 @@ arms a flag — the house convention, so arming is deliberate and reversible.
 
 ### ⚠ Why "in the crate" and "reachable" are separate columns
 
-M10, M11 and M12 are proven by test and land off. They are armed by a
-**constructor** (`Mesh::arm_correlation`, `Mesh::arm_coverage`), not an env
-var, because on their base `serve.rs` constructs no `Mesh` at all — an env
-const would have **no reader**, which is precisely the defect M9 was built to
-catch. They become env flags when the `/mesh/*` routes land.
+All three merged to `main` on 2026-09-24 and **none of them is reachable**.
 
-So: *"does it exist"* and *"is it on the path"* are independent questions. Cite
-the row, not the milestone number.
+This page previously said they would become reachable "when the `/mesh/*`
+routes land". Those routes have landed. **The prediction was wrong**, and
+wrong in a predictable way: they were written *before* M10, M11 and M12
+existed, so landing them could not have wired capabilities that did not yet
+exist.
+
+On `main` today:
+
+| | in the crate | called from `serve.rs` / the router |
+| :-- | :-- | :-- |
+| `Mesh::escalate` | ✅ | ⛔ only `tests/m10_escalation.rs` |
+| `POST /mesh/escalate` | ⛔ **not registered** | ⛔ |
+| `Mesh::arm_correlation` | ✅ | ⛔ |
+| `Mesh::arm_coverage` | ✅ | ⛔ |
+
+`serve.rs` calls `Mesh::with_store(store, fixture_agents(), 50.0)` and stops.
+The router registers `/mesh/signals`, `/mesh/cascade`, `/mesh/replay` and
+`/metrics` — nothing else. Wiring the rest is its own increment: a route,
+three env reads, and the arms threaded through.
+
+⚠⚠ So *"does it exist"* and *"is it on the path"* really are independent
+questions — **and a merge order is not an answer to the second one.** Cite the
+row, not the milestone number.
 
 ---
 
