@@ -5,7 +5,7 @@ what is **reachable in a running deployment**. Those last two are different
 questions, and conflating them is how a capability gets cited before it can
 fire.
 
-⚠ Updated 2026-09-24. Where this page and
+⚠ Updated 2026-12-04. Where this page and
 [the production plan](https://github.com/noetl/signal-mesh/blob/main/docs/production-implementation-plan.md)
 disagree, the plan is the one checked against code.
 
@@ -17,11 +17,12 @@ disagree, the plan is the one checked against code.
 | :-- | :-- | :-- | :-- |
 | **M1** | EHDB persistence (`EhdbStore`, checkpoints, restart survival) | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_STORE` |
 | **M2** | Real A2A transport — Agent Card, 8 task states, bearer auth | ✅ merged | ✅ via `NOETL_SIGNAL_MESH_A2A` |
+| **M3** | Read consistency (consume ehdb's knob; fire the previously inert gate) | ✅ merged (#12) | ✅ via `NOETL_SIGNAL_MESH_FRESHNESS`, off by default |
 | **M9** | Operability — store counters, `/metrics`, deployment spec | ✅ merged | ✅ |
 | **M10** | Event-driven escalation (severity bands, dedupe, backpressure) | ✅ merged (#7) | 🔵 wired in #11 — `POST /mesh/escalate`, off by default |
 | **M11** | Correlation tier (multi-branch, union population) | ✅ merged (#8) | 🔵 wired in #11 — via `POST /mesh/cascade`, off by default |
 | **M12** | Failure semantics (coverage, degraded marker) | ✅ merged (#9) | 🔵 wired in #11 — on the cascade response, off by default |
-| M3–M8 | Read consistency, model reasoner, per-agent streams, concurrency, scale proof, playbook execution | ⛔ design only | ⛔ |
+| M4–M8 | Model reasoner, per-agent streams, concurrency, scale proof, playbook execution | ⛔ design only | ⛔ |
 
 ### What is actually running (verified 2026-09-24)
 
@@ -55,8 +56,8 @@ wrong in a predictable way: they were written *before* M10, M11 and M12
 existed, so landing them could not have wired capabilities that did not yet
 exist.
 
-That gap is what **PR #11** closes, as its own increment: a route, three env
-reads, and the arms threaded through `serve.rs`. Once it lands:
+That gap is what **PR #11** closed, as its own increment: a route, three env
+reads, and the arms threaded through `serve.rs`. It merged on 2026-09-24:
 
 | | reachable | arm |
 | :-- | :-- | :-- |
@@ -92,6 +93,35 @@ A third variant appeared in the same increment: coverage was armed but the
 cascade response carried no `degraded` and no `coverage`, so an armed mesh
 answered a caller identically to an unarmed one. **Armed, running, and
 unobservable is — from the caller's side — the same as not running.**
+
+---
+
+## Since 2026-09-24
+
+The cluster snapshot above was verified on 2026-09-24 and is left as a dated
+observation; this page has not re-probed the running replica.
+
+### M3 — read consistency (#12, merged 2026-09-28)
+
+M3 consumes ehdb's read-consistency knob and makes the previously inert
+`fold::admits` gate fire. Unset `NOETL_SIGNAL_MESH_FRESHNESS` means the gate
+is not consulted, exactly as before. A malformed policy **refuses to start**
+rather than silently defaulting to `Strong`.
+
+### Toolchain pin (#14, merged 2026-10-03)
+
+`rust-toolchain.toml` pins the CI lint floor to **1.99.0**, so an unallow-listed
+clippy `-D warnings` gate cannot redden `main` when `@stable` rolls on its own.
+The crate's MSRV remains `rust-version = "1.82"` — that promise to consumers is
+not what the pin tests.
+
+### ehdb pin (#13, merged 2026-10-06)
+
+M3 had shipped on a temporary `rev` pin because the needed ehdb commit landed
+after v0.3.1 and no tag then contained it. #13 retires that pin in favour of
+ehdb tag **v0.4.1** for both `ehdb-core` and `ehdb-l0`. The current pin is a
+tag, not a rev and not a branch. ⚠ `v0.4.1` is an annotated tag: compare
+`Cargo.lock` against the commit it records (`1d0a85e`), not the tag object.
 
 ---
 

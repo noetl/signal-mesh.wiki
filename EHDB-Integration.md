@@ -19,7 +19,7 @@ anything here as an integration test. See [Scope and Non-Goals](Scope-and-Non-Go
 ## The library pin
 
 ```toml
-ehdb-core = { git = "https://github.com/noetl/ehdb", tag = "v0.3.0" }
+ehdb-core = { git = "https://github.com/noetl/ehdb", tag = "v0.4.1" }
 ```
 
 The NoETL crates are not published to crates.io, so a **git dependency at a
